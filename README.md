@@ -51,7 +51,7 @@ O laboratório utiliza o **Oracle VirtualBox** com rede isolada no modo **Host-O
 
 ## 3. Etapas do Laboratório
 
-As seções abaixo são preenchidas incrementalmente conforme cada fase é concluída e validada com evidências em `images/`.
+As seções abaixo documentam todas as fases executadas e validadas no laboratório, acompanhadas das respectivas evidências em `images/`.
 
 ### 3.1 Configuração de Rede, Conectividade e Reconhecimento ✅
 
@@ -109,6 +109,8 @@ As seções abaixo são preenchidas incrementalmente conforme cada fase é concl
    echo -e "user\nmsfadmin\nroot" > users.txt
    echo -e "123456\npassword\nqwerty\nmsfadmin" > pass.txt
    ```
+
+   > **Nota:** Posteriormente, o usuário `admin` também foi adicionado ao arquivo [`wordlists/users.txt`](wordlists/users.txt) para reutilização na etapa do DVWA.
 
    ![Criação e verificação das listas controladas users.txt e pass.txt](images/06-wordlists-ftp.jpg)
 
@@ -176,12 +178,23 @@ As seções abaixo são preenchidas incrementalmente conforme cada fase é concl
    ![Enumeração de contas e grupos via RID cycling no enum4linux](images/18-smb-enum4linux-rid-cycling.jpg)
 
 2. **Auditoria de autenticação no serviço SMB:**  
-   Utilizando listas controladas de laboratório ([`wordlists/smb_users.txt`](wordlists/smb_users.txt) e [`wordlists/senhas_spray.txt`](wordlists/senhas_spray.txt)) contra a VM local (`192.168.72.4`), a verificação confirmou a ausência de bloqueio de conta ou limitação de taxa (*rate limiting*) no serviço `Samba 3.0.20-Debian`, bem como a permanência da conta padrão de laboratório `msfadmin` com permissão administrativa no compartilhamento `ADMIN$`.
+   Com base nos usuários enumerados, foram criadas listas controladas específicas para a etapa SMB ([`wordlists/smb_users.txt`](wordlists/smb_users.txt) e [`wordlists/senhas_spray.txt`](wordlists/senhas_spray.txt)):
+
+   ```bash
+   echo -e "password\n123456\nWelcome123\nmsfadmin" > senhas_spray.txt
+   echo -e "user\nmsfadmin\nservice" > smb_users.txt
+   ```
+
+   Na validação controlada contra a VM local (`192.168.72.4`), confirmou-se a ausência de bloqueio de conta ou limitação de taxa (*rate limiting*) no serviço `Samba 3.0.20-Debian`, bem como a permanência da conta padrão de laboratório `msfadmin` com permissão administrativa no compartilhamento `ADMIN$`.
 
    ![Resultado da auditoria de autenticação no serviço SMB](images/19-smb-auditoria-medusa.jpg)
 
 3. **Validação manual de compartilhamentos com `smbclient`:**  
-   A confirmação autenticada com o cliente `smbclient` listou, além dos compartilhamentos públicos já observados (`print$`, `tmp`, `opt`, `IPC$`, `ADMIN$`), o diretório pessoal `msfadmin` (`Home Directories`), e evidenciou a negociação do protocolo legado **SMB1** para listagem do grupo de trabalho (`WORKGROUP` / `METASPLOITABLE`).
+   A confirmação autenticada com o cliente `smbclient` listou, além dos compartilhamentos públicos já observados (`print$`, `tmp`, `opt`, `IPC$`, `ADMIN$`), o diretório pessoal `msfadmin` (`Home Directories`), e evidenciou a negociação do protocolo legado **SMB1** para listagem do grupo de trabalho (`WORKGROUP` / `METASPLOITABLE`):
+
+   ```bash
+   smbclient -L //192.168.72.4 -U msfadmin
+   ```
 
    ![Listagem autenticada de compartilhamentos SMB via smbclient](images/20-smb-login-confirmado.jpg)
 
@@ -214,3 +227,14 @@ Para proteger serviços corporativos e aplicações web contra tentativas automa
 3. **Política de Senhas Fortes:** Impor comprimento mínimo adequado, bloqueio de senhas comuns/vazadas e eliminação de credenciais padrão de fábrica.
 4. **Redução da Superfície de Ataque:** Desabilitar protocolos legados ou sem criptografia (como FTP tradicional) em favor de alternativas seguras (como SFTP com autenticação por chaves), além de restringir o acesso ao SMB apenas a sub-redes confiáveis.
 5. **Monitoramento e Detecção:** Centralizar logs de autenticação (SIEM) e criar alertas para picos de falhas de login, múltiplos usuários testados a partir da mesma origem (*password spraying*) ou acessos fora do padrão.
+
+---
+
+## 6. Conclusão e Aprendizados
+
+A construção e validação deste laboratório reforçaram pontos fundamentais da prática de cibersegurança:
+
+- **Isolamento e infraestrutura importam:** configurar corretamente a rede *Host-Only* e solucionar falhas reais de driver e DHCP no VirtualBox garantiu um ambiente seguro e reproduzível.
+- **Credenciais padrão e ausência de bloqueio ampliam o risco:** em todos os serviços avaliados (FTP, DVWA e SMB), a combinação de senhas fracas/padrão com a falta de *rate limiting* ou *account lockout* possibilitou acesso imediato em segundos.
+- **Validação crítica das ferramentas é indispensável:** o comportamento do módulo `http` no Medusa v2.3 frente ao formulário do DVWA demonstrou que resultados automatizados nunca devem ser aceitos sem inspeção manual das requisições e confirmação do acesso.
+- **Enumeração guia a defesa:** informações expostas sem autenticação (como sessão nula, lista de usuários e políticas no SMB) mostram exatamente onde priorizar o *hardening* (desativar SMBv1/FTP em texto claro, restringir exposição de rede, aplicar MFA e monitorar logs).
