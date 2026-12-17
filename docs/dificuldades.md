@@ -61,7 +61,7 @@ VBoxNetworkName: HostInterfaceNetworking-VirtualBox Host-Only Ethernet Adapter #
 
 - **Data:** 2026-12-17
 - **Ambiente:** VM Metasploitable 2 conectada ao adaptador `VirtualBox Host-Only Ethernet Adapter #2`
-- **Status:** Em análise / Pendente de aplicação da correção
+- **Status:** Resolvido
 
 ### Sintoma
 Ao executar `ip a` dentro da máquina virtual Metasploitable 2, a interface `eth0` apresentava apenas um endereço IPv6 *link-local* (`fe80::...`), sem atribuição de endereço IPv4 na faixa `192.168.72.0/24`.
@@ -69,11 +69,25 @@ Ao executar `ip a` dentro da máquina virtual Metasploitable 2, a interface `eth
 ### Causa Raiz
 Conforme confirmado na saída do comando `VBoxManage list hostonlyifs` (Dificuldade #01), a interface `VirtualBox Host-Only Ethernet Adapter #2` foi criada com **`DHCP: Disabled`** por padrão, e a VM Metasploitable 2 não possuía um endereço IPv4 estático configurado na faixa `192.168.72.0/24`.
 
-### Próximos Passos / Soluções Possíveis
-- **Opção A (via DHCP do VirtualBox):** Habilitar o servidor DHCP para o adaptador `VirtualBox Host-Only Ethernet Adapter #2` no VirtualBox (ex.: faixa `192.168.72.100` a `192.168.72.200`, máscara `255.255.255.0`) e renovar o IP na VM (`sudo dhclient eth0` ou reinício da interface/VM).
-- **Opção B (IP estático na VM):** Configurar um IP fixo na faixa `192.168.72.0/24` em `/etc/network/interfaces` na VM Metasploitable 2 e reiniciar o serviço de rede.
+### Solução Aplicada
+1. No **Oracle VirtualBox Gerenciador**, em **Redes Exclusivas de Hospedeiro (Host-only)** → `VirtualBox Host-Only Ethernet Adapter #2` → aba **Servidor DHCP**, foi marcada a opção **Habilitar Servidor** com os seguintes parâmetros:
+   - **Endereço do Servidor:** `192.168.72.2`
+   - **Máscara do Servidor:** `255.255.255.0`
+   - **Faixa Inferior de Endereçamento:** `192.168.72.3`
+   - **Faixa Superior de Endereçamento:** `192.168.72.254`
+2. Após aplicar a configuração e atualizar/reiniciar a interface de rede na VM Metasploitable 2, a interface `eth0` recebeu automaticamente o endereço **`192.168.72.4/24`**.
 
-### Comando de Verificação
+### Comando e Evidências
 ```bash
 ip a
 ```
+
+Saída confirmada na interface `eth0`:
+```text
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast qlen 1000
+    inet 192.168.72.4/24 brd 192.168.72.255 scope global eth0
+```
+
+![Configuração do servidor DHCP na rede Host-Only do VirtualBox](../images/01-virtualbox-hostonly-dhcp.png)
+
+![Metasploitable 2 com endereço IPv4 192.168.72.4/24 na interface eth0](../images/02-metasploitable-ip.png)

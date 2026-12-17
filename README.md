@@ -11,9 +11,16 @@
 Projeto prático desenvolvido para o desafio da **DIO**, com foco em:
 
 - Provisionamento e isolamento de laboratório local de segurança ofensiva e defensiva.
-- Avaliação de resistência de autenticação em serviços de rede e aplicações web de teste.
+- Avaliação de resistência de autenticação em serviços de rede (FTP, SMB) e aplicações web de teste (DVWA).
 - Registro estruturado de incidentes de configuração (*troubleshooting*) e evidências técnicas.
 - Definição de contramedidas e controles defensivos recomendados.
+
+### Objetivos de Aprendizagem
+- Compreender riscos relacionados a credenciais fracas em diferentes serviços (FTP, Web/DVWA e SMB).
+- Utilizar o Kali Linux e o Medusa para auditoria de segurança em ambiente estritamente controlado.
+- Documentar processos técnicos, validações e resolução de problemas de forma clara e reproduzível.
+- Reconhecer vulnerabilidades comuns de autenticação e propor medidas eficazes de mitigação.
+- Utilizar o GitHub como portfólio técnico de cibersegurança.
 
 ### Estrutura do Repositório
 
@@ -22,7 +29,7 @@ Projeto prático desenvolvido para o desafio da **DIO**, com foco em:
 ├── README.md              # Documentação principal do laboratório
 ├── docs/
 │   └── dificuldades.md    # Diário detalhado de troubleshooting
-├── images/                # Capturas de tela numeradas sequencialmente (ex.: 01-configuracao-rede.png)
+├── images/                # Capturas de tela numeradas sequencialmente (ex.: 01-virtualbox-hostonly-dhcp.png)
 ├── wordlists/             # Listas de teste controladas utilizadas no laboratório
 └── .gitignore             # Regras para ignorar logs pesados e arquivos temporários
 ```
@@ -36,17 +43,34 @@ O laboratório utiliza o **Oracle VirtualBox** com rede isolada no modo **Host-O
 | Componente | Função no Laboratório | Interface / Rede | Endereço IP |
 | :--- | :--- | :--- | :--- |
 | Host (Windows) | Hypervisor (VirtualBox) | `VirtualBox Host-Only Ethernet Adapter #2` | `192.168.72.1/24` |
-| Kali Linux | Estação de análise e testes | Host-Only (`#2`) | *A definir na etapa de rede* |
-| Metasploitable 2 | Alvo vulnerável (FTP, SMB, DVWA) | Host-Only (`#2`) | *A definir na etapa de rede* |
+| DHCP VirtualBox | Distribuição automática de IPs na Host-Only | Servidor DHCP (`192.168.72.3` – `192.168.72.254`) | `192.168.72.2/24` |
+| Metasploitable 2 | Alvo vulnerável (FTP, SMB, DVWA) | `eth0` (Host-Only `#2`) | `192.168.72.4/24` |
+| Kali Linux | Estação de análise e testes | Host-Only (`#2`) | *A registrar na validação do Kali* |
 
 ---
 
 ## 3. Etapas do Laboratório
 
-As seções abaixo serão preenchidas incrementalmente conforme cada fase for concluída e validada com evidências em `images/`.
+As seções abaixo são preenchidas incrementalmente conforme cada fase é concluída e validada com evidências em `images/`.
 
 ### 3.1 Configuração de Rede e Conectividade
-- *Em andamento — aguardando definição de endereçamento IPv4 e validação de conectividade entre as VMs.*
+
+1. **Criação da rede Host-Only e habilitação do DHCP no VirtualBox:**  
+   Após registrar o driver `VBoxNetAdp6.inf` (ver [Dificuldade #01](docs/dificuldades.md#dificuldade-01--erro-e_fail-0x80004005-ao-criar-rede-host-only-no-virtualbox)), foi configurada a interface `VirtualBox Host-Only Ethernet Adapter #2` (`192.168.72.1/24`) com o servidor DHCP habilitado (`192.168.72.2`, faixa de `192.168.72.3` a `192.168.72.254`).
+
+   ![Configuração da rede Host-Only e servidor DHCP no VirtualBox](images/01-virtualbox-hostonly-dhcp.png)
+
+2. **Validação de endereço IPv4 no Metasploitable 2:**  
+   Com o DHCP ativo, a interface `eth0` da VM Metasploitable 2 obteve o IPv4 **`192.168.72.4/24`**, confirmado com o comando:
+
+   ```bash
+   ip a
+   ```
+
+   ![Interface eth0 do Metasploitable 2 com IPv4 192.168.72.4/24](images/02-metasploitable-ip.png)
+
+3. **Validação do Kali Linux e conectividade entre as VMs:**  
+   - *Pendente: registrar `ip a` no Kali Linux e teste de conectividade (`ping -c 4 192.168.72.4`).*
 
 ### 3.2 Avaliação do Serviço FTP
 - *Pendente.*
@@ -66,7 +90,7 @@ Os detalhes completos (sintoma, causa raiz, comandos e resolução) estão docum
 | # | Problema | Causa Raiz | Status |
 | :-: | :--- | :--- | :---: |
 | 01 | Erro `E_FAIL (0x80004005)` ao criar rede Host-Only no VirtualBox | Driver `VBoxNetAdp6.inf` ausente no *Driver Store* do Windows (além de adaptador anterior `ROOT\NET\0000` desabilitado); resolvido via `pnputil` (`oem105.inf`) e `VBoxManage hostonlyif create` | Resolvido |
-| 02 | Metasploitable 2 sem endereço IPv4 na interface `eth0` | Interface Host-Only `#2` criada com `DHCP: Disabled` por padrão e ausência de IPv4 estático na VM | Em análise |
+| 02 | Metasploitable 2 sem endereço IPv4 na interface `eth0` | Interface Host-Only `#2` criada com `DHCP: Disabled` por padrão; resolvido habilitando o Servidor DHCP (`192.168.72.2`, faixa `.3`–`.254`), atribuindo `192.168.72.4/24` à VM | Resolvido |
 
 ---
 
