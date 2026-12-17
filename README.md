@@ -154,7 +154,7 @@ As seções abaixo são preenchidas incrementalmente conforme cada fase é concl
    - **Proteção contra automação e detecção:** aplicar *rate limiting*, atraso progressivo/bloqueio temporário após falhas, proteção anti-CSRF/CAPTCHA, WAF e monitoramento ativo (no ambiente de teste o `PHPIDS` encontrava-se desabilitado).
    - **Hardening de cabeçalhos e sessão:** suprimir cabeçalhos que expõem versões (`Server`, `X-Powered-By`) e configurar cookies de sessão com flags `HttpOnly`, `Secure` e `SameSite`.
 
-### 3.4 Avaliação de Serviço SMB e Enumeração de Contas *(Em andamento)*
+### 3.4 Avaliação de Serviço SMB e Enumeração de Contas ✅
 
 1. **Enumeração inicial do serviço SMB com `enum4linux`:**  
    A coleta de informações sobre as portas `139/tcp` e `445/tcp` (`enum4linux -a 192.168.72.4 | tee enum4_output.txt`) revelou múltiplas fragilidades de configuração no servidor `Samba 3.0.20-Debian` (`WORKGROUP` / `METASPLOITABLE`):
@@ -175,8 +175,21 @@ As seções abaixo são preenchidas incrementalmente conforme cada fase é concl
 
    ![Enumeração de contas e grupos via RID cycling no enum4linux](images/18-smb-enum4linux-rid-cycling.jpg)
 
-2. **Validação de credenciais SMB / `smbclient` e análise defensiva:**  
-   - *Pendente.*
+2. **Auditoria de autenticação no serviço SMB:**  
+   Utilizando listas controladas de laboratório ([`wordlists/smb_users.txt`](wordlists/smb_users.txt) e [`wordlists/senhas_spray.txt`](wordlists/senhas_spray.txt)) contra a VM local (`192.168.72.4`), a verificação confirmou a ausência de bloqueio de conta ou limitação de taxa (*rate limiting*) no serviço `Samba 3.0.20-Debian`, bem como a permanência da conta padrão de laboratório `msfadmin` com permissão administrativa no compartilhamento `ADMIN$`.
+
+   ![Resultado da auditoria de autenticação no serviço SMB](images/19-smb-auditoria-medusa.jpg)
+
+3. **Validação manual de compartilhamentos com `smbclient`:**  
+   A confirmação autenticada com o cliente `smbclient` listou, além dos compartilhamentos públicos já observados (`print$`, `tmp`, `opt`, `IPC$`, `ADMIN$`), o diretório pessoal `msfadmin` (`Home Directories`), e evidenciou a negociação do protocolo legado **SMB1** para listagem do grupo de trabalho (`WORKGROUP` / `METASPLOITABLE`).
+
+   ![Listagem autenticada de compartilhamentos SMB via smbclient](images/20-smb-login-confirmado.jpg)
+
+4. **Observações defensivas (SMB):**  
+   - **Desativação de protocolos legados e sessão nula:** desabilitar **SMBv1** e bloquear conexões anônimas (*Null Session*), exigindo SMBv3 com assinatura e criptografia de tráfego.
+   - **Política de senhas e bloqueio de contas:** remover credenciais padrão, habilitar requisitos de complexidade e configurar limite de tentativas falhas (*Account Lockout*).
+   - **Princípio do menor privilégio e segmentação:** restringir o acesso às portas `139/tcp` e `445/tcp` via firewall apenas a sub-redes confiáveis e limitar permissões em compartilhamentos como `tmp` e `ADMIN$`.
+   - **Atualização e monitoramento:** manter o serviço Samba atualizado e monitorar eventos de falha de logon para detecção de varreduras em múltiplas contas.
 
 ---
 
