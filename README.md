@@ -124,11 +124,59 @@ As seções abaixo são preenchidas incrementalmente conforme cada fase é concl
    - **Remoção de credenciais padrão:** alterar senhas padrão de instalação e impor política de senhas fortes.
    - **Controle de taxa e bloqueio:** aplicar limites de tentativas falhas (ex.: Fail2Ban / PAM) e monitorar eventos de falha nos logs do servidor.
 
-### 3.3 Avaliação de Formulário Web (DVWA)
-- *Pendente.*
+### 3.3 Avaliação de Formulário Web (DVWA) ✅
 
-### 3.4 Avaliação de Serviço SMB e Enumeração de Contas
-- *Pendente.*
+1. **Inspeção das requisições HTTP de autenticação (`http://192.168.72.4/dvwa/login.php`):**  
+   Com o DevTools na aba **Network**, foi analisado o fluxo de submissão de login inválido na aplicação web DVWA:
+   - **Requisição `POST /dvwa/login.php` (`302 Found`):** envia os dados do formulário (`application/x-www-form-urlencoded`) acompanhados dos cookies de sessão (`PHPSESSID` e `security=high`) e recebe redirecionamento via cabeçalho `Location: login.php`. Os cabeçalhos de resposta também expõem versões do servidor (`Server: Apache/2.2.8 (Ubuntu) DAV/2` e `X-Powered-By: PHP/5.2.4-2ubuntu5.10`).
+   - **Requisição `GET /dvwa/login.php` (`200 OK`):** carrega novamente a página de login exibindo a mensagem `Login failed`.
+   - **Corpo da requisição (*Payload / Form data*):** confirmados os parâmetros enviados no formulário (`username`, `password` e `Login=Login`), transmitidos em texto claro sobre HTTP.
+
+   ![Inspeção da requisição POST 302 Found no formulário de login do DVWA](images/09-dvwa-headers-post-302.jpg)
+
+   ![Inspeção da requisição GET 200 OK após redirecionamento no DVWA](images/10-dvwa-headers-get-200.jpg)
+
+   ![Inspeção dos campos Form data na aba Payload do DevTools](images/11-dvwa-payload-form-data.png)
+
+2. **Análise de comportamento e falsos positivos com o módulo `http` do Medusa v2.3:**  
+   Ao testar o formulário web utilizando o módulo `http` com opções de formulário (`PAGE`, `FORM`, `FAIL`), o Medusa v2.3 emitiu avisos de método inválido (`WARNING: Invalid method`) e retornou `[SUCCESS]` para todas as combinações testadas (falso positivo), evidenciando a necessidade de validar criticamente a saída das ferramentas e consultar a documentação do módulo específico (`medusa -M web-form -q`). Detalhes registrados na [Dificuldade #03](docs/dificuldades.md#dificuldade-03--falsos-positivos-success-e-warning-invalid-method-ao-testar-formulário-web-dvwa-com-módulo-http-no-medusa).
+
+   ![Avisos de método inválido e falsos positivos com módulo http no Medusa v2.3](images/12-dvwa-medusa-http-invalid-method.jpg)
+
+3. **Confirmação de autenticação na aplicação DVWA:**  
+   Validado manualmente o acesso autenticado ao painel `http://192.168.72.4/dvwa/index.php` (`You have logged in as 'admin'`, DVWA `v1.0.7`), confirmando a presença de credencial padrão de laboratório (`admin` / `password`), `Security Level: high` e `PHPIDS: disabled`.
+
+   ![Acesso autenticado confirmado no painel do DVWA como admin](images/13-dvwa-login-confirmado.jpg)
+
+4. **Observações defensivas (Aplicações Web / Formulários de Login):**  
+   - **Criptografia em trânsito (HTTPS/TLS):** eliminar formulários de autenticação sobre HTTP puro para impedir interceptação de credenciais em texto claro.
+   - **Eliminação de credenciais padrão:** remover contas e senhas padrão de instalação e nunca exibir dicas de credenciais na tela de login.
+   - **Proteção contra automação e detecção:** aplicar *rate limiting*, atraso progressivo/bloqueio temporário após falhas, proteção anti-CSRF/CAPTCHA, WAF e monitoramento ativo (no ambiente de teste o `PHPIDS` encontrava-se desabilitado).
+   - **Hardening de cabeçalhos e sessão:** suprimir cabeçalhos que expõem versões (`Server`, `X-Powered-By`) e configurar cookies de sessão com flags `HttpOnly`, `Secure` e `SameSite`.
+
+### 3.4 Avaliação de Serviço SMB e Enumeração de Contas *(Em andamento)*
+
+1. **Enumeração inicial do serviço SMB com `enum4linux`:**  
+   A coleta de informações sobre as portas `139/tcp` e `445/tcp` (`enum4linux -a 192.168.72.4 | tee enum4_output.txt`) revelou múltiplas fragilidades de configuração no servidor `Samba 3.0.20-Debian` (`WORKGROUP` / `METASPLOITABLE`):
+
+   - **Sessão nula (*Null Session*) habilitada:** o servidor aceita conexões sem credenciais (`username ''`, `password ''`), permitindo enumeração sem autenticação prévia.
+   - **Exposição da lista de usuários:** contas do sistema e de serviço enumeradas diretamente via SMB/RPC (`msfadmin`, `user`, `service`, `root`, `postgres`, `mysql`, `ftp`, `tomcat55`, entre outras).
+   - **Compartilhamentos expostos:** identificados `print$`, `tmp` (`oh noes!`), `opt`, `IPC$` e `ADMIN$`, sendo que `//192.168.72.4/tmp` permite mapeamento e listagem anônimos (`Mapping: OK`, `Listing: OK`).
+   - **Política de senhas permissiva:** complexidade desabilitada (`Password Complexity: Disabled`), ausência de histórico (`Password history length: None`), sem expiração (`Maximum password age: Not Set`) e **sem bloqueio de conta por tentativas falhas** (`Account Lockout Threshold: None`).
+   - **Enumeração via *RID Cycling*:** permitiu mapear o SID local (`S-1-5-21-1042354039-2475377354-766472396`) e listar usuários e grupos locais/de domínio (faixas `500-550` e `1000-1050`).
+
+   ![Execução do enum4linux confirmando sessão nula e Samba 3.0.20-Debian](images/14-smb-enum4linux-sessao-nula.jpg)
+
+   ![Lista de contas enumeradas via SMB no Metasploitable 2](images/15-smb-enum4linux-usuarios.jpg)
+
+   ![Enumeração de compartilhamentos SMB destacando acesso ao diretório tmp](images/16-smb-enum4linux-compartilhamentos.jpg)
+
+   ![Política de senhas SMB sem complexidade e sem bloqueio de contas](images/17-smb-enum4linux-politica-senhas.jpg)
+
+   ![Enumeração de contas e grupos via RID cycling no enum4linux](images/18-smb-enum4linux-rid-cycling.jpg)
+
+2. **Validação de credenciais SMB / `smbclient` e análise defensiva:**  
+   - *Pendente.*
 
 ---
 
@@ -140,6 +188,7 @@ Os detalhes completos (sintoma, causa raiz, comandos e resolução) estão docum
 | :-: | :--- | :--- | :---: |
 | 01 | Erro `E_FAIL (0x80004005)` ao criar rede Host-Only no VirtualBox | Driver `VBoxNetAdp6.inf` ausente no *Driver Store* do Windows (além de adaptador anterior `ROOT\NET\0000` desabilitado); resolvido via `pnputil` (`oem105.inf`) e `VBoxManage hostonlyif create` | Resolvido |
 | 02 | Metasploitable 2 sem endereço IPv4 na interface `eth0` | Interface Host-Only `#2` criada com `DHCP: Disabled` por padrão; resolvido habilitando o Servidor DHCP (`192.168.72.2`, faixa `.3`–`.254`), atribuindo `192.168.72.4/24` à VM | Resolvido |
+| 03 | Falsos positivos (`[SUCCESS]`) e `WARNING: Invalid method` no DVWA com módulo `http` | Módulo `http` do Medusa v2.3 é voltado para autenticação HTTP de cabeçalho e rejeita opções de formulário (`PAGE`/`FORM`/`FAIL`); requer validação da documentação do módulo `web-form` (`-q`) e atenção a redirecionamentos `302` | Diagnosticado |
 
 ---
 

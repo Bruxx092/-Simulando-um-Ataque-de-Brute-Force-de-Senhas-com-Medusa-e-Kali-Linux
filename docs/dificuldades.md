@@ -91,3 +91,37 @@ Saída confirmada na interface `eth0`:
 ![Configuração do servidor DHCP na rede Host-Only do VirtualBox](../images/01-virtualbox-hostonly-dhcp.png)
 
 ![Metasploitable 2 com endereço IPv4 192.168.72.4/24 na interface eth0](../images/02-metasploitable-ip.png)
+
+---
+
+## Dificuldade #03 — Falsos positivos (`[SUCCESS]`) e `WARNING: Invalid method` ao testar formulário web (DVWA) com módulo `http` no Medusa
+
+- **Data:** 2026-12-17
+- **Ambiente:** Kali Linux (`Medusa v2.3`) contra DVWA em `http://192.168.72.4/dvwa/login.php`
+- **Status:** Diagnosticado
+
+### Sintoma
+Ao executar a validação contra o formulário web do DVWA utilizando o módulo `http` com opções de formulário (`PAGE`, `FORM` e `FAIL`), o Medusa v2.3 exibiu repetidamente:
+
+```text
+WARNING: Invalid method: PAGE.
+WARNING: Invalid method: FORM.
+WARNING: Invalid method: FAIL=Login failed.
+```
+
+Logo após os avisos, todas as combinações de usuário e senha retornaram `[SUCCESS]`, caracterizando **falsos positivos generalizados**.
+
+### Causa Raiz
+No **Medusa v2.3**, o módulo **`http`** destina-se à autenticação HTTP via cabeçalho (*Basic / Digest / NTLM*) e não suporta parâmetros de formulário HTML (`PAGE`, `FORM`, `FAIL`). Ao rejeitar os parâmetros inválidos e receber resposta HTTP `200 OK` padrão do servidor Apache, a ferramenta interpretou todas as tentativas como autenticação bem-sucedida.
+
+### Ação / Verificação Recomendada
+1. Consultar a documentação embutida dos módulos diretamente na ferramenta para validar os parâmetros aceitos na versão instalada:
+   ```bash
+   medusa -M http -q
+   medusa -M web-form -q
+   ```
+2. Utilizar o módulo apropriado para formulários HTML (`web-form`) ou validar manualmente o comportamento de redirecionamento (`302 Found` → `200 OK`) e cookies de sessão (`PHPSESSID`, `security=high`) antes de confiar na saída automatizada.
+
+### Evidência
+
+![Avisos de método inválido e falsos positivos no módulo http do Medusa v2.3](../images/12-dvwa-medusa-http-invalid-method.jpg)
