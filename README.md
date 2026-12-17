@@ -53,7 +53,7 @@ O laboratório utiliza o **Oracle VirtualBox** com rede isolada no modo **Host-O
 
 As seções abaixo são preenchidas incrementalmente conforme cada fase é concluída e validada com evidências em `images/`.
 
-### 3.1 Configuração de Rede e Conectividade ✅
+### 3.1 Configuração de Rede, Conectividade e Reconhecimento ✅
 
 1. **Criação da rede Host-Only e habilitação do DHCP no VirtualBox:**  
    Após registrar o driver `VBoxNetAdp6.inf` (ver [Dificuldade #01](docs/dificuldades.md#dificuldade-01--erro-e_fail-0x80004005-ao-criar-rede-host-only-no-virtualbox)), foi configurada a interface `VirtualBox Host-Only Ethernet Adapter #2` (`192.168.72.1/24`) com o servidor DHCP habilitado (`192.168.72.2`, faixa de `192.168.72.3` a `192.168.72.254`).
@@ -78,8 +78,51 @@ As seções abaixo são preenchidas incrementalmente conforme cada fase é concl
 
    ![Teste de conectividade ping do Kali Linux para o Metasploitable 2](images/03-kali-ping-metasploitable.jpg)
 
-### 3.2 Avaliação do Serviço FTP
-- *Pendente.*
+4. **Reconhecimento de portas e serviços ativos com Nmap:**  
+   A varredura direcionada às portas dos serviços do laboratório confirmou que todos os alvos de estudo estão ativos no host `192.168.72.4`:
+
+   ```bash
+   nmap -sV -p 21,22,80,445,139 192.168.72.4
+   ```
+
+   | Porta | Estado | Serviço | Versão Identificada | Escopo no Laboratório |
+   | :--- | :--- | :--- | :--- | :--- |
+   | `21/tcp` | `open` | `ftp` | `vsftpd 2.3.4` | Etapa 3.2 (FTP) |
+   | `22/tcp` | `open` | `ssh` | `OpenSSH 4.7p1 Debian 8ubuntu1` | Referência |
+   | `80/tcp` | `open` | `http` | `Apache httpd 2.2.8 ((Ubuntu) DAV/2)` | Etapa 3.3 (DVWA) |
+   | `139/tcp` | `open` | `netbios-ssn` | `Samba smbd 3.X - 4.X` | Etapa 3.4 (SMB) |
+   | `445/tcp` | `open` | `netbios-ssn` | `Samba smbd 3.X - 4.X` | Etapa 3.4 (SMB) |
+
+   ![Reconhecimento de portas e serviços no Metasploitable 2 com Nmap](images/04-nmap-servicos-metasploitable.jpg)
+
+### 3.2 Avaliação do Serviço FTP ✅
+
+1. **Validação inicial de conexão e banner do serviço:**  
+   Conexão direta ao serviço FTP na porta `21/tcp` (`ftp 192.168.72.4`), confirmando o banner `220 (vsFTPd 2.3.4)` e a resposta de autenticação inválida (`530 Login incorrect.`).
+
+   ![Validação inicial de conexão ao serviço FTP no Metasploitable 2](images/05-ftp-teste-conexao.jpg)
+
+2. **Preparação das listas controladas de teste:**  
+   Foram criadas listas enxutas e controladas para o laboratório ([`wordlists/users.txt`](wordlists/users.txt) e [`wordlists/pass.txt`](wordlists/pass.txt)), com um registro por linha utilizando quebra de linha (`\n`):
+
+   ```bash
+   echo -e "user\nmsfadmin\nroot" > users.txt
+   echo -e "123456\npassword\nqwerty\nmsfadmin" > pass.txt
+   ```
+
+   ![Criação e verificação das listas controladas users.txt e pass.txt](images/06-wordlists-ftp.jpg)
+
+3. **Resultado da auditoria de autenticação e validação:**  
+   Durante o teste controlado contra o serviço `vsftpd 2.3.4` na VM local (`192.168.72.4`), o serviço aceitou múltiplas tentativas paralelas sem bloqueio ou limitação de taxa (*rate limiting*), confirmando o uso de credencial padrão de laboratório (`msfadmin` / `msfadmin`), posteriormente validada via cliente `ftp` (`230 Login successful.`).
+
+   ![Resultado da auditoria de autenticação no serviço FTP](images/07-ftp-auditoria-medusa.jpg)
+
+   ![Confirmação de acesso autenticado ao serviço FTP no laboratório](images/08-ftp-login-confirmado.jpg)
+
+4. **Observações defensivas (FTP):**  
+   - **Substituição de protocolo:** evitar FTP em texto claro e adotar SFTP (SSH) ou FTPS (TLS).
+   - **Remoção de credenciais padrão:** alterar senhas padrão de instalação e impor política de senhas fortes.
+   - **Controle de taxa e bloqueio:** aplicar limites de tentativas falhas (ex.: Fail2Ban / PAM) e monitorar eventos de falha nos logs do servidor.
 
 ### 3.3 Avaliação de Formulário Web (DVWA)
 - *Pendente.*
