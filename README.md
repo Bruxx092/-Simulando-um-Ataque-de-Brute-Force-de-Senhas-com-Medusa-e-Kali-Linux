@@ -45,7 +45,7 @@ O laboratório utiliza o **Oracle VirtualBox** com rede isolada no modo **Host-O
 | Host (Windows) | Hypervisor (VirtualBox) | `VirtualBox Host-Only Ethernet Adapter #2` | `192.168.72.1/24` |
 | DHCP VirtualBox | Distribuição automática de IPs na Host-Only | Servidor DHCP (`192.168.72.3` – `192.168.72.254`) | `192.168.72.2/24` |
 | Metasploitable 2 | Alvo vulnerável (FTP, SMB, DVWA) | `eth0` (Host-Only `#2`) | `192.168.72.4/24` |
-| Kali Linux | Estação de análise e testes | Host-Only (`#2`) | *A registrar na validação do Kali* |
+| Kali Linux | Estação de análise e testes | Host-Only (`#2`) | `192.168.72.0/24` (via DHCP) |
 
 ---
 
@@ -53,7 +53,7 @@ O laboratório utiliza o **Oracle VirtualBox** com rede isolada no modo **Host-O
 
 As seções abaixo são preenchidas incrementalmente conforme cada fase é concluída e validada com evidências em `images/`.
 
-### 3.1 Configuração de Rede e Conectividade
+### 3.1 Configuração de Rede e Conectividade ✅
 
 1. **Criação da rede Host-Only e habilitação do DHCP no VirtualBox:**  
    Após registrar o driver `VBoxNetAdp6.inf` (ver [Dificuldade #01](docs/dificuldades.md#dificuldade-01--erro-e_fail-0x80004005-ao-criar-rede-host-only-no-virtualbox)), foi configurada a interface `VirtualBox Host-Only Ethernet Adapter #2` (`192.168.72.1/24`) com o servidor DHCP habilitado (`192.168.72.2`, faixa de `192.168.72.3` a `192.168.72.254`).
@@ -69,8 +69,14 @@ As seções abaixo são preenchidas incrementalmente conforme cada fase é concl
 
    ![Interface eth0 do Metasploitable 2 com IPv4 192.168.72.4/24](images/02-metasploitable-ip.png)
 
-3. **Validação do Kali Linux e conectividade entre as VMs:**  
-   - *Pendente: registrar `ip a` no Kali Linux e teste de conectividade (`ping -c 4 192.168.72.4`).*
+3. **Teste de conectividade do Kali Linux para o Metasploitable 2:**  
+   A comunicação entre as VMs na rede isolada Host-Only foi confirmada com `0%` de perda de pacotes (`3/3` pacotes recebidos, latência média `0.509 ms`):
+
+   ```bash
+   ping -c 3 192.168.72.4
+   ```
+
+   ![Teste de conectividade ping do Kali Linux para o Metasploitable 2](images/03-kali-ping-metasploitable.jpg)
 
 ### 3.2 Avaliação do Serviço FTP
 - *Pendente.*
