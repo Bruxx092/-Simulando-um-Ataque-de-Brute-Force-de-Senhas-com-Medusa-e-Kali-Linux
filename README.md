@@ -65,8 +65,8 @@ Os detalhes completos (sintoma, causa raiz, comandos e resolução) estão docum
 
 | # | Problema | Causa Raiz | Status |
 | :-: | :--- | :--- | :---: |
-| 01 | Erro `E_FAIL (0x80004005)` ao criar rede Host-Only no VirtualBox | Driver `VBoxNetAdp6.inf` não estava registrado no Windows | Resolvido |
-| 02 | Metasploitable 2 sem endereço IPv4 na interface `eth0` | Servidor DHCP desativado na placa Host-Only `#2` ou ausência de IP estático na VM | Em análise |
+| 01 | Erro `E_FAIL (0x80004005)` ao criar rede Host-Only no VirtualBox | Driver `VBoxNetAdp6.inf` ausente no *Driver Store* do Windows (além de adaptador anterior `ROOT\NET\0000` desabilitado); resolvido via `pnputil` (`oem105.inf`) e `VBoxManage hostonlyif create` | Resolvido |
+| 02 | Metasploitable 2 sem endereço IPv4 na interface `eth0` | Interface Host-Only `#2` criada com `DHCP: Disabled` por padrão e ausência de IPv4 estático na VM | Em análise |
 
 ---
 
