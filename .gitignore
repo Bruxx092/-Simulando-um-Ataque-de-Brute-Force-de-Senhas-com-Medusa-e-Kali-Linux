@@ -1,0 +1,42 @@
+# Arquivos de sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Arquivos temporários e backups
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+
+# Logs locais e saídas pesadas de ferramentas
+*.log
+*.out
+*.pcap
+*.pcapng
+*.cap
+logs/
+
+# Arquivos compactados e imagens de disco grandes
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.rar
+*.iso
+*.ova
+*.ovf
+*.vdi
+*.vmdk
+*.vhd
+
+# Segredos, credenciais pessoais e variáveis de ambiente
+.env
+.env.*
+*.pem
+*.key
+*.ppk
+id_rsa*
+id_ed25519*
